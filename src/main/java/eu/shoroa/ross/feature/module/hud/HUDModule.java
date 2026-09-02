@@ -1,9 +1,12 @@
-package eu.shoroa.ross.feature.module;
+package eu.shoroa.ross.feature.module.hud;
 
 import eu.shoroa.ross.event.EventTick;
 import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.event.api.Subscribe;
 import eu.shoroa.ross.feature.gui.editor.HUDEditor;
+import eu.shoroa.ross.feature.module.Bind;
+import eu.shoroa.ross.feature.module.Category;
+import eu.shoroa.ross.feature.module.Module;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;

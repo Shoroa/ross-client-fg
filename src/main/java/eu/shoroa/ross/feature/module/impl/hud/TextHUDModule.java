@@ -1,7 +1,10 @@
 package eu.shoroa.ross.feature.module.impl.hud;
 
-import eu.shoroa.ross.feature.module.HUDAnchor;
-import eu.shoroa.ross.feature.module.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDAnchor;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDStyle;
+import eu.shoroa.ross.feature.setting.ModeSetting;
+import eu.shoroa.ross.feature.setting.SettingCategory;
 
 public abstract class TextHUDModule extends HUDModule {
 
@@ -10,7 +13,9 @@ public abstract class TextHUDModule extends HUDModule {
     public TextHUDModule(String name, String description, String moduleIcon, String chipIcon) {
         super(name, description, moduleIcon);
 
-        main = addElement(new TextHUDElement("main", chipIcon) {
+        ModeSetting<HUDStyle> hudStyle = register(new ModeSetting<>("Style", "style", HUDStyle.SLOP), addCategory("Style", ".", "hud_style"));
+
+        main = addElement(new TextHUDElement("main", chipIcon, hudStyle.getCurrent().getHUDProvider()) {
             @Override
             protected String value() {
                 return TextHUDModule.this.value();
@@ -21,6 +26,8 @@ public abstract class TextHUDModule extends HUDModule {
                 return TextHUDModule.this.suffix();
             }
         });
+
+        hudStyle.onChange(style -> main.setHudProvider(style.getHUDProvider()));
     }
 
     protected abstract String value();

@@ -1,6 +1,6 @@
 package eu.shoroa.ross.feature.module.impl.hud;
 
-import eu.shoroa.ross.feature.module.HUDAnchor;
+import eu.shoroa.ross.feature.module.hud.HUDAnchor;
 import eu.shoroa.ross.render.skia.font.MaterialIcons;
 import net.minecraft.client.network.NetworkPlayerInfo;
 

@@ -1,4 +1,4 @@
-package eu.shoroa.ross.feature.module;
+package eu.shoroa.ross.feature.module.hud;
 
 import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.type.Rect;

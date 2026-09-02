@@ -3,11 +3,10 @@ package eu.shoroa.ross.feature.module.impl.hud;
 import eu.shoroa.ross.Client;
 import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.feature.gui.clickgui.stella.StellaTheme;
-import eu.shoroa.ross.feature.module.Bind;
-import eu.shoroa.ross.feature.module.HUDAnchor;
-import eu.shoroa.ross.feature.module.HUDElement;
-import eu.shoroa.ross.feature.module.HUDModule;
-import eu.shoroa.ross.feature.setting.ModeEnum;
+import eu.shoroa.ross.feature.module.hud.HUDAnchor;
+import eu.shoroa.ross.feature.module.hud.HUDElement;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDStyle;
 import eu.shoroa.ross.feature.setting.ModeSetting;
 import eu.shoroa.ross.feature.setting.SettingCategory;
 import eu.shoroa.ross.render.animate.Animate;
@@ -21,12 +20,9 @@ import eu.shoroa.ross.utils.math.Mth;
 import io.github.humbleui.skija.Canvas;
 import io.github.humbleui.skija.Image;
 import io.github.humbleui.skija.Paint;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
-import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.renderer.texture.ITextureObject;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 
 import javax.imageio.ImageIO;
@@ -39,8 +35,8 @@ import java.lang.reflect.Field;
 import static eu.shoroa.ross.Client.mc;
 
 public class ModuleTargetHUD extends HUDModule {
-    private final SettingCategory settings = addCategory("Settings", "settings", "settings");
-    private final ModeSetting<Style> style = register(new ModeSetting<>("Style", "style", Style.ROSS), settings);
+    private final SettingCategory categoyStyle = addCategory("Style", ".", "hud_style");
+    private final ModeSetting<HUDStyle> hudStyle = register(new ModeSetting<>("Style", "style", HUDStyle.SLOP), categoyStyle);
 
     private static final ResourceLocation STEVE_SKIN = new ResourceLocation("textures/entity/steve.png");
 
@@ -98,12 +94,10 @@ public class ModuleTargetHUD extends HUDModule {
 
             float scale = 0.8f + 0.2f * (float) animate.getValue();
 
-            if (style.get() == Style.ROSS) {
-                UI.saveLayerAlpha(getBounds().x - 50, getBounds().y - 50, getBounds().width + 100, getBounds().height + 100, (float) animate.getValue());
-                UI.scaleFrom(getBounds().x + getBounds().width / 2f, getBounds().y + getBounds().height / 2f, scale, scale);
-                styleRoss();
-                UI.restore();
-            }
+            UI.saveLayerAlpha(getBounds().x - 50, getBounds().y - 50, getBounds().width + 100, getBounds().height + 100, (float) animate.getValue());
+            UI.scaleFrom(getBounds().x + getBounds().width / 2f, getBounds().y + getBounds().height / 2f, scale, scale);
+            renderTargetHud();
+            UI.restore();
         }
 
         @Override
@@ -126,12 +120,10 @@ public class ModuleTargetHUD extends HUDModule {
 
             float scale = 0.8f + 0.2f * (float) animate.getValue();
 
-            if (style.get() == Style.ROSS) {
-                UI.saveLayerAlpha(getBounds().x - 50, getBounds().y - 50, getBounds().width + 100, getBounds().height + 100, (float) animate.getValue());
-                UI.scaleFrom(getBounds().x + getBounds().width / 2f, getBounds().y + getBounds().height / 2f, scale, scale);
-                styleRoss();
-                UI.restore();
-            }
+            UI.saveLayerAlpha(getBounds().x - 50, getBounds().y - 50, getBounds().width + 100, getBounds().height + 100, (float) animate.getValue());
+            UI.scaleFrom(getBounds().x + getBounds().width / 2f, getBounds().y + getBounds().height / 2f, scale, scale);
+            renderTargetHud();
+            UI.restore();
         }
 
         @Override
@@ -139,7 +131,7 @@ public class ModuleTargetHUD extends HUDModule {
             return new Size(200, 60);
         }
 
-        private void styleRoss() {
+        private void renderTargetHud() {
             StellaTheme t = StellaTheme.get();
 
             Canvas canvas = Client.INSTANCE.getSkia().getCanvas();
@@ -147,24 +139,24 @@ public class ModuleTargetHUD extends HUDModule {
             final float healthBarW = getBounds().width - (getBounds().height + 20);
             final float healthBarH = 10f;
 
-            try (Paint p = new Paint()) {
-                StellaHud.card(getBounds().x, getBounds().y, getBounds().width, getBounds().height, p);
+            hudStyle.getCurrent().getHUDProvider().background(this);
 
+            try (Paint p = new Paint()) {
                 p.setColor(t.foreground);
                 UI.drawText(currentTarget.getName(), getBounds().x + 6 + getBounds().height, getBounds().y + 6 + (getBounds().height - 8) / 2f, Fonts.GoogleFlex.weight(650).roundness(25), 16f, Align.BOTTOM_LEFT, p);
 
                 p.setColor(t.outline);
-                UI.drawRRect(getBounds().x + 6 + getBounds().height, getBounds().y + 6 + (getBounds().height - 8) / 2f + 4f, healthBarW, healthBarH, StellaHud.RADIUS - 4, p);
+                UI.drawRRect(getBounds().x + 6 + getBounds().height, getBounds().y + 6 + (getBounds().height - 8) / 2f + 4f, healthBarW, healthBarH, 10f - 4, p);
 
                 p.setColor(t.accentDeep);
-                UI.drawRRect(getBounds().x + 6 + getBounds().height, getBounds().y + 6 + (getBounds().height - 8) / 2f + 4f, healthBarW * healthAnim.value, healthBarH, StellaHud.RADIUS - 4, p);
+                UI.drawRRect(getBounds().x + 6 + getBounds().height, getBounds().y + 6 + (getBounds().height - 8) / 2f + 4f, healthBarW * healthAnim.value, healthBarH, 10f - 4, p);
 
                 p.setColor(t.accent);
-                UI.drawRRect(getBounds().x + 6 + getBounds().height, getBounds().y + 6 + (getBounds().height - 8) / 2f + 4f, healthBarW * currentHealth, healthBarH, StellaHud.RADIUS - 4, p);
+                UI.drawRRect(getBounds().x + 6 + getBounds().height, getBounds().y + 6 + (getBounds().height - 8) / 2f + 4f, healthBarW * currentHealth, healthBarH, 10f - 4, p);
             }
 
             UI.save();
-            UI.clipRRect(getBounds().x + 6, getBounds().y + 6, getBounds().height - 12, getBounds().height - 12, StellaHud.RADIUS - 4);
+            UI.clipRRect(getBounds().x + 6, getBounds().y + 6, getBounds().height - 12, getBounds().height - 12, 10f - 4);
             drawPlayerHead(canvas, getBounds().x + 6, getBounds().y + 6, getBounds().height - 12, getBounds().height - 12);
             UI.restore();
 
@@ -172,7 +164,7 @@ public class ModuleTargetHUD extends HUDModule {
                 p.setColor(t.outline);
                 p.setStroke(true);
                 p.setStrokeWidth(2f);
-                UI.drawRRect(getBounds().x + 6, getBounds().y + 6, getBounds().height - 12, getBounds().height - 12, StellaHud.RADIUS - 4, p);
+                UI.drawRRect(getBounds().x + 6, getBounds().y + 6, getBounds().height - 12, getBounds().height - 12, 10f - 4, p);
             }
         }
 
@@ -308,21 +300,6 @@ public class ModuleTargetHUD extends HUDModule {
         if (steveHeadImage != null) {
             steveHeadImage.close();
             steveHeadImage = null;
-        }
-    }
-
-    public enum Style implements ModeEnum {
-        ROSS("Ross");
-
-        private final String displayName;
-
-        Style(String displayName) {
-            this.displayName = displayName;
-        }
-
-        @Override
-        public String displayName() {
-            return displayName;
         }
     }
 }

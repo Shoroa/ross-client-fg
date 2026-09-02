@@ -5,8 +5,8 @@ import eu.shoroa.ross.event.EventInput;
 import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.feature.gui.RossScreen;
 import eu.shoroa.ross.feature.gui.clickgui.stella.StellaTheme;
-import eu.shoroa.ross.feature.module.HUDElement;
-import eu.shoroa.ross.feature.module.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDElement;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
 import eu.shoroa.ross.feature.module.ModuleManager;
 import eu.shoroa.ross.render.filters.Filter;
 import eu.shoroa.ross.render.skia.Skia;
@@ -44,36 +44,27 @@ public class HUDEditor extends RossScreen {
             drag(mouseX, mouseY);
         }
 
-        Filter.kawase().capture(mc.getFramebuffer().framebufferTexture, 8, true, 2);
-
+        Filter.kawase().capture(mc.getFramebuffer().framebufferTexture, 4, true, 4);
         Skia skia = Client.INSTANCE.getSkia();
 
-        if (skia.isStale()) {
+        if (skia.isClosed()) {
             return;
         }
 
         List<HUDModule> modules = ModuleManager.getEnabledHUDModules();
 
         skia.beginFrame();
-
         UI.use(skia);
-
         UI.drawFilter(Filter.kawase(), mc.getFramebuffer().framebufferTexture, 0f, 0f, Display.getWidth(), Display.getHeight());
-
         renderElements(modules, new Hud.Layer(Hud.Layer.NAME_SKIA_BOTTOM));
-
         skia.endFrame();
 
         renderElements(modules, new Hud.Layer(Hud.Layer.NAME_VANILLA_BOTTOM));
 
         skia.beginFrame();
-
         UI.use(skia);
-
         renderElements(modules, new Hud.Layer(Hud.Layer.NAME_SKIA_TOP));
-
         renderOverlay(modules, mouseX, mouseY);
-
         skia.endFrame();
 
         renderElements(modules, new Hud.Layer(Hud.Layer.NAME_VANILLA_TOP));
@@ -82,7 +73,8 @@ public class HUDEditor extends RossScreen {
     private void renderElements(List<HUDModule> modules, Hud.Layer layer) {
         for (HUDModule module : modules) {
             for (HUDElement element : module.getElements()) {
-                element.dummy(layer);
+                if (element.isEnabled())
+                    element.dummy(layer);
             }
         }
     }
@@ -199,7 +191,7 @@ public class HUDEditor extends RossScreen {
 
                 for (HUDElement other : module.getElements()) {
 
-                    if (other == selected) {
+                    if (other == selected || !other.isEnabled()) {
                         continue;
                     }
 
@@ -328,6 +320,7 @@ public class HUDEditor extends RossScreen {
 
             for (int j = elements.size() - 1; j >= 0; j--) {
                 HUDElement element = elements.get(j);
+                if (!element.isEnabled()) continue;
 
                 Rect b = element.getBounds();
 

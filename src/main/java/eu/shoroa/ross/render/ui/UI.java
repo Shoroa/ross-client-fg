@@ -1,92 +1,127 @@
 package eu.shoroa.ross.render.ui;
 
+import eu.shoroa.fifo.src.Src;
 import eu.shoroa.ross.Client;
 import eu.shoroa.ross.render.filters.Filter;
 import eu.shoroa.ross.render.skia.Skia;
 import eu.shoroa.ross.render.skia.font.FontSource;
-import eu.shoroa.ross.render.skia.image.ImageSource;
+import eu.shoroa.ross.render.skia.image.GLImage;
+import eu.shoroa.ross.render.skia.image.Image;
 import eu.shoroa.ross.type.Size;
 import io.github.humbleui.skija.*;
 import io.github.humbleui.types.Point;
 import io.github.humbleui.types.RRect;
 import io.github.humbleui.types.Rect;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.Display;
 
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.*;
+
+import static eu.shoroa.ross.Client.mc;
 
 public class UI {
     private static final Map<FontCache, io.github.humbleui.skija.Font> fontCache = new HashMap<>();
+
+    private static final Deque<Float> alphaStack = new ArrayDeque<>();
+    private static float currentAlpha = 1f;
+
     private static Canvas currentCanvas;
+    private static final SamplingMode LINEAR_SAMPLING = new FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR);
 
     public static void use(Skia skia) {
         currentCanvas = skia.getCanvas();
     }
-    
+
     public static void drawFilter(Filter filter, int filterTexture, float x, float y, float width, float height) {
-        Image image = filter.imageFor(filterTexture);
+        io.github.humbleui.skija.Image image = filter.imageFor(filterTexture);
         if (image == null) return;
 
-        currentCanvas.save();
-        currentCanvas.clipRect(Rect.makeXYWH(x, y, width, height));
-        currentCanvas.drawImageRect(image, Rect.makeWH(Display.getWidth(), Display.getHeight()));
-        currentCanvas.restore();
+        try (Paint p = new Paint()) {
+            p.setAlphaf(currentAlpha);
+            currentCanvas.save();
+            currentCanvas.clipRect(Rect.makeXYWH(x, y, width, height));
+            currentCanvas.drawImageRect(image, Rect.makeWH(Display.getWidth(), Display.getHeight()), p);
+            currentCanvas.restore();
+        }
     }
 
     public static void drawFilter(Filter filter, int filterTexture, float x, float y, float width, float height, float radius) {
-        Image image = filter.imageFor(filterTexture);
+        io.github.humbleui.skija.Image image = filter.imageFor(filterTexture);
         if (image == null) return;
 
-        currentCanvas.save();
-        currentCanvas.clipRRect(RRect.makeXYWH(x, y, width, height, radius), true);
-        currentCanvas.drawImageRect(image, Rect.makeWH(Display.getWidth(), Display.getHeight()));
-        currentCanvas.restore();
+        try (Paint p = new Paint()) {
+            p.setAlphaf(currentAlpha);
+            currentCanvas.save();
+            currentCanvas.clipRRect(RRect.makeXYWH(x, y, width, height, radius), true);
+            currentCanvas.drawImageRect(image, Rect.makeWH(Display.getWidth(), Display.getHeight()), p);
+            currentCanvas.restore();
+        }
     }
 
-    public static void drawImage(ImageSource imageSource, float x, float y, float width, float height, float radius, float alpha) {
-        Image image = imageSource.getImage();
+    public static void drawImage(Image source, float x, float y, float width, float height, float radius, float alpha) {
+        io.github.humbleui.skija.Image image = source.getImage();
         if (image == null) return;
-
-        save();
-        clipRRect(x, y, width, height, radius);
 
         Rect src = Rect.makeXYWH(0, 0, image.getWidth(), image.getHeight());
         Rect dst = Rect.makeXYWH(x, y, width, height);
 
         try (Paint p = new Paint()) {
-            p.setAlphaf(Math.max(0f, Math.min(1f, alpha)));
-            //(@NotNull Image image, @NotNull Rect src, @NotNull Rect dst, @NotNull SamplingMode samplingMode, @Nullable Paint paint, boolean strict)
-            currentCanvas.drawImageRect(image, src, dst, SamplingMode.LINEAR, p, true);
+            p.setAlphaf(Math.max(0f, Math.min(1f, alpha)) * currentAlpha);
+
+            if (radius > 0f) {
+                save();
+                clipRRect(x, y, width, height, radius);
+                currentCanvas.drawImageRect(image, src, dst, LINEAR_SAMPLING, p, false);
+                restore();
+            } else {
+                currentCanvas.drawImageRect(image, src, dst, LINEAR_SAMPLING, p, false);
+            }
         }
-        restore();
     }
 
     public static void drawRect(float x, float y, float w, float h, Paint p) {
+        float alpha = p.getAlphaf();
+        p.setAlphaf(alpha * currentAlpha);
         currentCanvas.drawRect(Rect.makeXYWH(x, y, w, h), p);
     }
 
     public static void drawRRect(float x, float y, float w, float h, float r, Paint p) {
+        float alpha = p.getAlphaf();
+        p.setAlphaf(alpha * currentAlpha);
         currentCanvas.drawRRect(RRect.makeXYWH(x, y, w, h, r), p);
     }
 
     public static void drawRRect(float x, float y, float w, float h, float tl, float tr, float br, float bl, Paint p) {
+        float alpha = p.getAlphaf();
+        p.setAlphaf(alpha * currentAlpha);
         currentCanvas.drawRRect(RRect.makeComplexXYWH(x, y, w, h, new float[]{tl, tr, br, bl}), p);
     }
 
     public static void drawCircle(float x, float y, float r, Paint p) {
+        float alpha = p.getAlphaf();
+        p.setAlphaf(alpha * currentAlpha);
         currentCanvas.drawCircle(x, y, r, p);
     }
 
     public static void drawLine(float x1, float y1, float x2, float y2, Paint p) {
+        float alpha = p.getAlphaf();
+        p.setAlphaf(alpha * currentAlpha);
         currentCanvas.drawLine(x1, y1, x2, y2, p);
     }
 
     public static void drawArc(float x, float y, float w, float h, float startAngle, float sweepAngle, Paint p) {
+        float alpha = p.getAlphaf();
+        p.setAlphaf(alpha * currentAlpha);
         currentCanvas.drawArc(x, y, x + w, y + h, startAngle, sweepAngle, false, p);
     }
 
     public static void drawPath(Path path, Paint p) {
+        float alpha = p.getAlphaf();
+        p.setAlphaf(alpha * currentAlpha);
         currentCanvas.drawPath(path, p);
     }
 
@@ -100,6 +135,19 @@ public class UI {
 
     public static void clipRRect(float x, float y, float w, float h, float r) {
         currentCanvas.clipRRect(RRect.makeXYWH(x, y, w, h, r), ClipMode.INTERSECT, true);
+    }
+
+    public static void pushAlpha(float alpha) {
+        alphaStack.push(currentAlpha);
+        currentAlpha *= Math.max(0f, Math.min(1f, alpha));
+    }
+
+    public static void popAlpha() {
+        currentAlpha = alphaStack.pop();
+    }
+
+    public static float getCurrentAlpha() {
+        return currentAlpha;
     }
 
     public static void saveLayerAlpha(float x, float y, float w, float h, float alpha) {
@@ -184,6 +232,8 @@ public class UI {
                     break;
             }
 
+            float alpha = paint.getAlphaf();
+            paint.setAlphaf(alpha * currentAlpha);
             currentCanvas.drawTextLine(line, drawX, drawY, paint);
         }
     }
@@ -198,7 +248,8 @@ public class UI {
 
     ///////////////////////////////
     // TRANSFORM
-    ///////////////////////////////
+
+    /// ////////////////////////////
 
     public static void translate(float x, float y) {
         currentCanvas.translate(x, y);

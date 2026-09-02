@@ -2,10 +2,12 @@ package eu.shoroa.ross.feature.module.impl.hud;
 
 import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.feature.gui.clickgui.stella.StellaTheme;
-import eu.shoroa.ross.feature.module.HUDAnchor;
-import eu.shoroa.ross.feature.module.HUDElement;
-import eu.shoroa.ross.feature.module.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDAnchor;
+import eu.shoroa.ross.feature.module.hud.HUDElement;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDStyle;
 import eu.shoroa.ross.feature.setting.BooleanSetting;
+import eu.shoroa.ross.feature.setting.ModeSetting;
 import eu.shoroa.ross.feature.setting.SettingCategory;
 import eu.shoroa.ross.render.skia.font.MaterialIcons;
 import eu.shoroa.ross.render.ui.Align;
@@ -26,6 +28,9 @@ public class ModuleCoordinates extends HUDModule {
     private static final float COLUMN_WIDTH = 78f;
     private static final float LABEL_SIZE = 13f;
     private static final float VALUE_SIZE = 18f;
+
+    private final SettingCategory categoyStyle = addCategory("Style", ".", "hud_style");
+    private final ModeSetting<HUDStyle> hudStyle = register(new ModeSetting<>("Style", "style", HUDStyle.SLOP), categoyStyle);
 
     private final SettingCategory settings = addCategory("Settings", ".", "settings");
     private final BooleanSetting showDirection = register(new BooleanSetting("Show direction", "direction", true), settings);
@@ -59,23 +64,26 @@ public class ModuleCoordinates extends HUDModule {
                 direction = DIRECTIONS[MathHelper.floor_double(mc.thePlayer.rotationYaw * 8.0 / 360.0 + 0.5) & 7];
             }
 
-            try (Paint p = new Paint()) {
-                StellaHud.card(x, y, getSize().width, HEIGHT, p);
-                StellaHud.iconChip(x + PAD, y + PAD, CHIP, MaterialIcons.EXPLORE, p);
+            hudStyle.getCurrent().getHUDProvider().background(this);
+            hudStyle.getCurrent().getHUDProvider().icon(x + PAD + CHIP / 2, y + getBounds().height / 2f, CHIP, MaterialIcons.EXPLORE);
 
-                float columnX = x + PAD + CHIP + 11f;
+            float columnX = x + PAD + CHIP + 11f;
+            try (Paint p = new Paint()) {
                 drawAxis(p, "X", Integer.toString(px), columnX, y);
                 drawAxis(p, "Y", Integer.toString(py), columnX + COLUMN_WIDTH, y);
                 drawAxis(p, "Z", Integer.toString(pz), columnX + COLUMN_WIDTH * 2f, y);
+            }
 
-                if (showDirection.get()) {
-                    float chipX = columnX + COLUMN_WIDTH * 3f + 2f;
+            if (showDirection.get()) {
+                float chipX = columnX + COLUMN_WIDTH * 3f + 2f;
+
+                try (Paint p = new Paint()) {
                     p.setColor(t.surfaceDim);
-                    UI.drawRRect(chipX, y + PAD + 2f, 34f, CHIP - 4f, StellaHud.RADIUS * 0.7f, p);
+                    UI.drawRRect(chipX, y + PAD + 2f, 34f, CHIP - 4f, 10f * 0.7f, p);
                     p.setStroke(true);
                     p.setStrokeWidth(1.5f);
                     p.setColor(t.border);
-                    UI.drawRRect(chipX, y + PAD + 2f, 34f, CHIP - 4f, StellaHud.RADIUS * 0.7f, p);
+                    UI.drawRRect(chipX, y + PAD + 2f, 34f, CHIP - 4f, 10f * 0.7f, p);
                     p.setStroke(false);
 
                     p.setColor(t.accentDeep);

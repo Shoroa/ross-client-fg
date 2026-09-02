@@ -1,4 +1,4 @@
-package eu.shoroa.ross.feature.module;
+package eu.shoroa.ross.feature.module.hud;
 
 public enum HUDAnchor {
     LEFT_TOP(0.0, 0.0),

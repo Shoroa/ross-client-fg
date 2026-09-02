@@ -53,7 +53,7 @@ public class GLImage extends ImageSource {
 
     @Override
     public void init() {
-        setImage(Image.adoptTextureFrom(
+        setImage(io.github.humbleui.skija.Image.adoptTextureFrom(
                 Client.INSTANCE.getSkia().getContext(),
                 backendTexture,
                 SurfaceOrigin.BOTTOM_LEFT,

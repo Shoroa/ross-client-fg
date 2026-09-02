@@ -74,18 +74,21 @@ public class StellaCG extends RossScreen {
 
         panel.setX((dw - PREFERRED_WIDTH) / 2f);
         panel.setY((dh - PREFERRED_HEIGHT) / 2f);
+        long t0 = System.nanoTime();
 
-        Filter.kawase().capture(mc.getFramebuffer().framebufferTexture, 8 * blurEase.value, true, 2);
+        Filter.kawase().capture(mc.getFramebuffer().framebufferTexture, 4, true, 4);
 
-        if (Client.INSTANCE.getSkia().isStale()) return;
+        if (Client.INSTANCE.getSkia().isClosed()) return;
         Client.INSTANCE.getSkia().beginFrame();
         UI.use(Client.INSTANCE.getSkia());
-        UI.drawFilter(Filter.kawase(), mc.getFramebuffer().framebufferTexture, 0f, 0f, dw, dw);
-        UI.saveLayerAlpha(0, 0, dw, dh, openEase.value);
+
+        UI.pushAlpha(openEase.value);
+        UI.drawFilter(Filter.kawase(), mc.getFramebuffer().framebufferTexture, 0f, 0f, dw, dh);
         UI.translate(0f, 40 * (1 - openEase.value));
         panel.render(mouseX, mouseY, partialTicks);
         if (currentPopup != null) {
-            UI.saveLayerAlpha(0, 0, dw, dh, popupEase.value);
+            UI.save();
+            UI.pushAlpha(popupEase.value);
             try (Paint p = new Paint()) {
                 p.setColor(StellaTheme.get().dimmer);
                 UI.drawRect(0f, 0f, dw, dh, p);
@@ -94,9 +97,11 @@ public class StellaCG extends RossScreen {
             currentPopup.setX((dw - currentPopup.getWidth()) / 2f);
             currentPopup.setY((dh - currentPopup.getHeight()) / 2f);
             currentPopup.render(mouseX, mouseY, partialTicks);
+            UI.popAlpha();
             UI.restore();
         }
-        UI.restore();
+        UI.translate(0f, -40 * (1 - openEase.value));
+        UI.popAlpha();
         Client.INSTANCE.getSkia().endFrame();
     }
 
@@ -105,8 +110,6 @@ public class StellaCG extends RossScreen {
         boolean escape = event.type == EventInput.Type.KEYBOARD && event.action == EventInput.Action.PRESS && event.value == Keyboard.KEY_ESCAPE;
 
         if (currentPopup != null) {
-            // The popup gets everything first so e.g. a listening bind row can
-            // consume keys (including Escape) before they close anything.
             if (currentPopup.input(mouseX, mouseY, event)) {
                 return;
             }

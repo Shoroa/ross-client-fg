@@ -1,11 +1,5 @@
-import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import dev.architectury.pack200.java.Pack200Adapter
 import gg.essential.gradle.util.noServerRunConfigs
-import org.codehaus.groovy.runtime.DefaultGroovyMethods.mixin
-import org.gradle.api.tasks.JavaExec
-import org.gradle.internal.impldep.org.jsoup.nodes.Entities
-import org.gradle.jvm.toolchain.JavaLanguageVersion
-import org.gradle.jvm.toolchain.JavaToolchainService
 
 plugins {
     id("java")
@@ -15,11 +9,6 @@ plugins {
 }
 
 version = "1.0.0"
-
-val shade: Configuration by configurations.creating {
-    isCanBeResolved = true
-    isCanBeConsumed = false
-}
 
 val embed: Configuration by configurations.creating
 configurations.implementation.get().extendsFrom(embed)
@@ -47,6 +36,7 @@ dependencies {
     embed(libs.mixins)
     annotationProcessor(variantOf(libs.mixins.annotations) { classifier("processor") })
     embed(libs.nori)
+    embed(libs.fifo)
 
     // for whatever reason runtimeOnly doesnt work so a workaround
     devAuthMod(mods.devauth)

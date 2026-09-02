@@ -4,6 +4,9 @@ import eu.shoroa.nori.NoriSerializer;
 import eu.shoroa.nori.parse.Node;
 import eu.shoroa.nori.parse.Property;
 import eu.shoroa.ross.feature.module.*;
+import eu.shoroa.ross.feature.module.hud.HUDAnchor;
+import eu.shoroa.ross.feature.module.hud.HUDElement;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
 import eu.shoroa.ross.feature.setting.*;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -70,9 +73,9 @@ public final class ConfigManager {
                                 if (element == null) continue;
                                 Node.Obj elementNode = (Node.Obj) elementsNode.get(elementProperty.token.buffer.toString());
                                 element.setPlacement(
-                                        HUDAnchor.valueOf(hudNode.get("anchor").getString().toString()),
-                                        hudNode.get("x").getDouble(),
-                                        hudNode.get("y").getDouble());
+                                        HUDAnchor.valueOf(elementNode.get("anchor").getString().toString()),
+                                        elementNode.get("x").getDouble(),
+                                        elementNode.get("y").getDouble());
                             }
                         } catch (Exception e) {
                             LOGGER.warn("Ignoring bad HUD placement for " + module.name);
@@ -130,6 +133,7 @@ public final class ConfigManager {
                         nori.insertProperty(elementNode, "anchor", nori.newString(element.getAnchor().name()));
                         nori.insertProperty(elementNode, "x", nori.newDouble(element.getOffsetX()));
                         nori.insertProperty(elementNode, "y", nori.newDouble(element.getOffsetY()));
+                        nori.insertProperty(elementsNode, null, elementNode);
                     }
                 }
 

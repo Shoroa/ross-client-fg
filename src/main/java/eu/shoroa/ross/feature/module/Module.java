@@ -80,7 +80,6 @@ public class Module {
         return category;
     }
 
-    /** All setting categories, with the synthetic "Bind" category appended last. */
     public List<SettingCategory> getSettings() {
         List<SettingCategory> all = new ArrayList<>(settings);
         all.add(bindCategory);

@@ -34,7 +34,6 @@ public abstract class RossScreen extends GuiScreen {
     @Override
     public void onGuiClosed() {
         EVENT_BUS.unregister(this);
-        // Screens are where modules/binds/HUD placements get edited.
         ConfigManager.save();
     }
 

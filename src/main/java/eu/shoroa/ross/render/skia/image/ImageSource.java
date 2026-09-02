@@ -1,14 +1,11 @@
 package eu.shoroa.ross.render.skia.image;
 
 import eu.shoroa.ross.type.Size;
-import io.github.humbleui.skija.Bitmap;
-import io.github.humbleui.skija.Codec;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.Image;
+import io.github.humbleui.skija.*;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class ImageSource implements AutoCloseable {
-    private volatile Image image;
+    private volatile io.github.humbleui.skija.Image image;
     private volatile int width;
     private volatile int height;
 
@@ -32,7 +29,7 @@ public abstract class ImageSource implements AutoCloseable {
     public abstract String getId();
 
     @Nullable
-    public final Image getImage() {
+    public final io.github.humbleui.skija.Image getImage() {
         return image;
     }
 
@@ -163,7 +160,7 @@ public abstract class ImageSource implements AutoCloseable {
     private void decodeAnimationFrameLocked(int frame) {
         codec.readPixels(animationBitmap, frame, lastDecodedFrame);
 
-        Image next = Image.makeFromBitmap(animationBitmap);
+        io.github.humbleui.skija.Image next = io.github.humbleui.skija.Image.makeRasterFromBitmap(animationBitmap);
 
         if (next == null) {
             throw new IllegalStateException("Failed to decode animation frame " + frame + " for " + getId());
@@ -179,8 +176,8 @@ public abstract class ImageSource implements AutoCloseable {
         init();
     }
 
-    protected final synchronized void setImage(@Nullable Image next) {
-        Image previous = image;
+    protected final synchronized void setImage(@Nullable io.github.humbleui.skija.Image next) {
+        io.github.humbleui.skija.Image previous = image;
 
         image = next;
 
@@ -197,8 +194,64 @@ public abstract class ImageSource implements AutoCloseable {
         }
     }
 
-    protected final Image decode(byte[] bytes) {
-        Image decoded = Image.makeDeferredFromEncodedBytes(bytes);
+    private volatile io.github.humbleui.skija.Image displayImage;
+    private int displayWidth = -1;
+    private int displayHeight = -1;
+
+    public final synchronized void ensureScaledFor(int targetWidth, int targetHeight) {
+        io.github.humbleui.skija.Image full = getImage();
+        if (full == null) return;
+
+        targetWidth = Math.max(1, targetWidth);
+        targetHeight = Math.max(1, targetHeight);
+
+        if (displayImage != null && displayWidth == targetWidth && displayHeight == targetHeight && !displayImage.isClosed()) {
+            return;
+        }
+
+        if (full.getWidth() <= targetWidth && full.getHeight() <= targetHeight) {
+            io.github.humbleui.skija.Image previous = displayImage;
+            displayImage = full;
+            displayWidth = full.getWidth();
+            displayHeight = full.getHeight();
+            if (previous != null && previous != full) {
+                previous.close();
+            }
+            return;
+        }
+
+        ImageInfo info = new ImageInfo(full.getColorInfo(), targetWidth, targetHeight);
+
+        io.github.humbleui.skija.Image scaled = full.makeScaled(info, new FilterMipmap(FilterMode.LINEAR, MipmapMode.NEAREST));
+
+        if (scaled == null) {
+            io.github.humbleui.skija.Image previous = displayImage;
+            displayImage = full;
+            displayWidth = full.getWidth();
+            displayHeight = full.getHeight();
+            if (previous != null && previous != full) {
+                previous.close();
+            }
+            return;
+        }
+
+        io.github.humbleui.skija.Image previous = displayImage;
+        displayImage = scaled;
+        displayWidth = targetWidth;
+        displayHeight = targetHeight;
+
+        if (previous != null && previous != full) {
+            previous.close();
+        }
+    }
+
+    @Nullable
+    public final io.github.humbleui.skija.Image getDisplayImage() {
+        return displayImage != null ? displayImage : image;
+    }
+
+    protected final io.github.humbleui.skija.Image decode(byte[] bytes) {
+        io.github.humbleui.skija.Image decoded = io.github.humbleui.skija.Image.makeFromEncoded(bytes);
 
         if (decoded == null) {
             throw new IllegalArgumentException("Failed to decode encoded image bytes for " + getId());
@@ -234,12 +287,15 @@ public abstract class ImageSource implements AutoCloseable {
     @Override
     public synchronized void close() {
         clearAnimation();
-
+        if (displayImage != null && displayImage != image) {
+            displayImage.close();
+        }
+        displayImage = null;
         if (image != null) {
             image.close();
             image = null;
-            width = 0;
-            height = 0;
         }
+        width = 0;
+        height = 0;
     }
 }

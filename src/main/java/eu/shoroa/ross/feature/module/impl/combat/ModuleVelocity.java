@@ -27,6 +27,8 @@ public class ModuleVelocity extends Module {
     private int velocityTimer = 100;
     private boolean isValidHit = false;
     private boolean jumped = false;
+    private boolean customStrafeLeft = false;
+    private boolean customActive = false;
 
     public ModuleVelocity() {
         super("Velocity", "Reduces your knockback", Category.COMBAT, MaterialIcons.ARROW_DOWNWARD);
@@ -99,11 +101,62 @@ public class ModuleVelocity extends Module {
                 jumped = false;
             }
         } else if (modeSetting.get().equals(Mode.CUSTOM)) {
-            if (!isValidHit) return;
+            if (mc.currentScreen != null) {
+                ((IKeyBinding) mc.gameSettings.keyBindForward).setPressed(wPressed);
+                ((IKeyBinding) mc.gameSettings.keyBindLeft).setPressed(false);
+                ((IKeyBinding) mc.gameSettings.keyBindRight).setPressed(false);
+                customActive = false;
+                return;
+            }
 
-            if (mc.thePlayer.hurtTime == 7) {
-                mc.thePlayer.motionX *= 0.6;
-                mc.thePlayer.motionZ *= 0.6;
+            if (!isValidHit) {
+                if (customActive) {
+                    ((IKeyBinding) mc.gameSettings.keyBindForward).setPressed(wPressed);
+                    ((IKeyBinding) mc.gameSettings.keyBindLeft).setPressed(false);
+                    ((IKeyBinding) mc.gameSettings.keyBindRight).setPressed(false);
+
+                    mc.thePlayer.setSprinting(false);
+                    customActive = false;
+                }
+                return;
+            }
+
+            int hurt = mc.thePlayer.hurtTime;
+
+            if (hurt == 10) {
+                customActive = true;
+                customStrafeLeft = !customStrafeLeft;
+
+                ((IKeyBinding) mc.gameSettings.keyBindForward).setPressed(true);
+                ((IKeyBinding) mc.gameSettings.keyBindLeft).setPressed(customStrafeLeft);
+                ((IKeyBinding) mc.gameSettings.keyBindRight).setPressed(!customStrafeLeft);
+
+                mc.thePlayer.setSprinting(false);
+            }
+
+            if (hurt >= 7 && hurt <= 9) {
+                ((IKeyBinding) mc.gameSettings.keyBindForward).setPressed(true);
+                ((IKeyBinding) mc.gameSettings.keyBindLeft).setPressed(customStrafeLeft);
+                ((IKeyBinding) mc.gameSettings.keyBindRight).setPressed(!customStrafeLeft);
+
+                mc.thePlayer.setSprinting(false);
+            }
+
+            if (hurt >= 5 && hurt <= 6) {
+                ((IKeyBinding) mc.gameSettings.keyBindForward).setPressed(true);
+                ((IKeyBinding) mc.gameSettings.keyBindLeft).setPressed(!customStrafeLeft);
+                ((IKeyBinding) mc.gameSettings.keyBindRight).setPressed(customStrafeLeft);
+
+                mc.thePlayer.setSprinting(true);
+            }
+
+            if (hurt < 5) {
+                ((IKeyBinding) mc.gameSettings.keyBindForward).setPressed(wPressed);
+                ((IKeyBinding) mc.gameSettings.keyBindLeft).setPressed(false);
+                ((IKeyBinding) mc.gameSettings.keyBindRight).setPressed(false);
+
+                mc.thePlayer.setSprinting(false);
+                customActive = false;
             }
         }
     }
@@ -151,12 +204,7 @@ public class ModuleVelocity extends Module {
     }
 
     private enum Mode implements ModeEnum {
-        PERCENT("Percent"),
-        CANCEL("Cancel"),
-        CUSTOM("Custom"),
-        LEGIT("Legit"),
-        LEGIT_W("Legit W"),
-        LEGIT_JUMP("Legit Jump");
+        PERCENT("Percent"), CANCEL("Cancel"), CUSTOM("Custom"), LEGIT("Legit"), LEGIT_W("Legit W"), LEGIT_JUMP("Legit Jump");
 
         private final String name;
 

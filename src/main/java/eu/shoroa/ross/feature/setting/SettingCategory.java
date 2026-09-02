@@ -20,6 +20,10 @@ public class SettingCategory {
         settings.add(setting);
     }
 
+    public void removeSetting(Setting<?> setting) {
+        settings.remove(setting);
+    }
+
     public List<Setting<?>> getSettings() {
         return settings;
     }

@@ -1,4 +1,6 @@
-package eu.shoroa.ross.render.skia.image.remote.resolve;
+package eu.shoroa.ross.render.skia.image;
+
+import eu.shoroa.fifo.resolve.FileResolver;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -10,8 +12,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class GelbooruResolver implements ImageResolver {
+public class GelbooruResolver implements FileResolver {
 
+    // Gelbooru's OpenGraph image is often a resized preview. Prefer the page's
+    // explicit "Original image" link so callers receive the actual post file.
+    private static final Pattern ORIGINAL_IMAGE_PATTERN = Pattern.compile("<a\\b[^>]*\\bhref\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>\\s*Original\\s+(?:image|file)\\s*</a>", Pattern.CASE_INSENSITIVE);
     private static final Pattern META_IMAGE_PATTERN = Pattern.compile("<meta[^>]+(?:property|name)\\s*=\\s*[\"']" + "(?:og:image|twitter:image)" + "[\"'][^>]+content\\s*=\\s*[\"']" + "([^\"']+)" + "[\"']", Pattern.CASE_INSENSITIVE);
     private static final Pattern META_IMAGE_PATTERN_REVERSED = Pattern.compile("<meta[^>]+content\\s*=\\s*[\"']" + "([^\"']+)" + "[\"'][^>]+(?:property|name)\\s*=\\s*[\"']" + "(?:og:image|twitter:image)" + "[\"']", Pattern.CASE_INSENSITIVE);
     private static final Pattern IMAGE_PATTERN = Pattern.compile("<img[^>]+src\\s*=\\s*[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
@@ -42,11 +47,11 @@ public class GelbooruResolver implements ImageResolver {
     }
 
     @Override
-    public ResolvedImage resolve(String url) throws IOException {
+    public ResolvedData resolve(String url) throws IOException {
         FetchResult first = fetch(url, originOf(url));
 
         if (isImage(first.contentType, first.bytes)) {
-            return new ResolvedImage(first.bytes, first.finalUrl, first.contentType);
+            return new ResolvedData(first.bytes, first.finalUrl, first.contentType);
         }
 
         if (!isHtml(first.contentType, first.bytes)) {
@@ -65,7 +70,7 @@ public class GelbooruResolver implements ImageResolver {
             throw new IOException("Resolved Gelbooru URL was not an image: " + image.finalUrl + " (" + image.contentType + ")");
         }
 
-        return new ResolvedImage(image.bytes, image.finalUrl, image.contentType);
+        return new ResolvedData(image.bytes, image.finalUrl, image.contentType);
     }
 
     private FetchResult fetch(String url, String referer) throws IOException {
@@ -135,7 +140,13 @@ public class GelbooruResolver implements ImageResolver {
     private String findImageUrl(String pageUrl, byte[] bytes) {
         String html = new String(bytes, StandardCharsets.UTF_8);
 
-        Matcher matcher = META_IMAGE_PATTERN.matcher(html);
+        Matcher matcher = ORIGINAL_IMAGE_PATTERN.matcher(html);
+
+        if (matcher.find()) {
+            return absolute(pageUrl, htmlDecode(matcher.group(1)));
+        }
+
+        matcher = META_IMAGE_PATTERN.matcher(html);
 
         if (matcher.find()) {
             return absolute(pageUrl, matcher.group(1));
@@ -170,6 +181,10 @@ public class GelbooruResolver implements ImageResolver {
         } catch (Exception ignored) {
             return value;
         }
+    }
+
+    private String htmlDecode(String value) {
+        return value.replace("&amp;", "&");
     }
 
     private String originOf(String url) {

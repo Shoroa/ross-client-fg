@@ -2,9 +2,9 @@ package eu.shoroa.ross.feature.module.impl.hud;
 
 import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.feature.gui.clickgui.stella.StellaTheme;
-import eu.shoroa.ross.feature.module.HUDAnchor;
-import eu.shoroa.ross.feature.module.HUDElement;
-import eu.shoroa.ross.feature.module.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDAnchor;
+import eu.shoroa.ross.feature.module.hud.HUDElement;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
 import eu.shoroa.ross.feature.setting.BooleanSetting;
 import eu.shoroa.ross.feature.setting.SettingCategory;
 import eu.shoroa.ross.render.animate.Animate;

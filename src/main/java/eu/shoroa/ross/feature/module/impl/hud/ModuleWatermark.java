@@ -2,10 +2,12 @@ package eu.shoroa.ross.feature.module.impl.hud;
 
 import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.feature.gui.clickgui.stella.StellaTheme;
-import eu.shoroa.ross.feature.module.HUDAnchor;
-import eu.shoroa.ross.feature.module.HUDElement;
-import eu.shoroa.ross.feature.module.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDAnchor;
+import eu.shoroa.ross.feature.module.hud.HUDElement;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDStyle;
 import eu.shoroa.ross.feature.setting.BooleanSetting;
+import eu.shoroa.ross.feature.setting.ModeSetting;
 import eu.shoroa.ross.feature.setting.SettingCategory;
 import eu.shoroa.ross.fml.RossMod;
 import eu.shoroa.ross.render.skia.font.MaterialIcons;
@@ -23,6 +25,9 @@ public class ModuleWatermark extends HUDModule {
     private static final float CHIP = HEIGHT - PAD * 2f;
     private static final float NAME_SIZE = 21f;
     private static final float SUB_SIZE = 12f;
+
+    private final SettingCategory categoyStyle = addCategory("Style", ".", "hud_style");
+    private final ModeSetting<HUDStyle> hudStyle = register(new ModeSetting<>("Style", "style", HUDStyle.SLOP), categoyStyle);
 
     private final SettingCategory settings = addCategory("Settings", ".", "settings");
     private final BooleanSetting showVersion = register(new BooleanSetting("Show version", "version", true), settings);
@@ -47,10 +52,10 @@ public class ModuleWatermark extends HUDModule {
             float y = getBounds().y;
             String subline = subline();
 
-            try (Paint p = new Paint()) {
-                StellaHud.card(x, y, getSize().width, HEIGHT, p);
-                StellaHud.iconChip(x + PAD, y + PAD, CHIP, MaterialIcons.DIAMOND, p);
+            hudStyle.getCurrent().getHUDProvider().background(this);
+            hudStyle.getCurrent().getHUDProvider().icon(x + PAD, y + PAD, CHIP, MaterialIcons.DIAMOND);
 
+            try (Paint p = new Paint()) {
                 float textX = x + PAD + CHIP + 9f;
                 p.setColor(t.foreground);
                 if (subline.isEmpty()) {

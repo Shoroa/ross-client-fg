@@ -18,6 +18,8 @@ import eu.shoroa.ross.render.ui.Images;
 import eu.shoroa.ross.render.ui.UI;
 import eu.shoroa.ross.type.DampFloat;
 import io.github.humbleui.skija.*;
+import io.github.humbleui.types.RRect;
+import io.github.humbleui.types.Rect;
 import org.jetbrains.annotations.ApiStatus;
 import org.lwjgl.opengl.Display;
 
@@ -30,10 +32,10 @@ public class StellaPanel extends GuiElement {
     final float sideButtonH = 110;
     private int selectedCategoryIndex = 0;
     private Category selectedCategory = Category.values()[selectedCategoryIndex];
-    private DampFloat selectedCategoryEase = new DampFloat();
+    private final DampFloat selectedCategoryEase = new DampFloat();
     private float selectedCategoryEaseTarget = 0f;
-    private DampFloat modulesEase = new DampFloat();
-    private List<StellaModule> modules = new ArrayList<>();
+    private final DampFloat modulesEase = new DampFloat();
+    private final List<StellaModule> modules = new ArrayList<>();
 
     private final float moduleSpacing = 10f;
     private final float moduleHeight = 160;
@@ -69,14 +71,25 @@ public class StellaPanel extends GuiElement {
         try (Paint p = new Paint()) {
             p.setColor(StellaTheme.get().accent);
             UI.drawRRect(getX(), getY(), getWidth(), getHeight(), 16f, p);
+        }
 
-            UI.save();
-            UI.clipRRect(getX(), getY(), getWidth(), getHeight(), 16f);
+        int outer = canvas.saveLayer(null, null);
+        try (Paint p = new Paint()) {
+            p.setAlphaf(UI.getCurrentAlpha());
             p.setColorFilter(ColorFilter.makeBlend(StellaTheme.get().accentHalftone, BlendMode.SRC_IN));
             canvas.drawImage(Images.HALFTONE_CIRCLE.getImage(), getX() - Images.HALFTONE_CIRCLE.getWidth() / 2 - 4, getY() + getHeight() - Images.HALFTONE_CIRCLE.getHeight() / 2 + 9, p);
-            p.setColorFilter(null);
-            UI.restore();
+        }
 
+        try (Paint layerPaint = new Paint()) {
+            layerPaint.setBlendMode(BlendMode.DST_IN);
+            canvas.saveLayer(null, layerPaint);
+            UI.drawRRect(getX(), getY(), getWidth(), getHeight(), 16f, new Paint());
+            canvas.restore();
+        }
+
+        canvas.restoreToCount(outer);
+
+        try (Paint p = new Paint()) {
             p.setColor(StellaTheme.get().surface);
             UI.drawRRect(getX() + sidebarW, getY(), getWidth() - sidebarW, getHeight(), 16f, p);
             p.setColor(StellaTheme.get().surfaceDim);
@@ -112,7 +125,8 @@ public class StellaPanel extends GuiElement {
 
         int modX = 0;
         int modY = 0;
-        UI.saveLayerAlpha(0f, 0f, Display.getWidth(), Display.getHeight(), modulesEase.value);
+//        UI.save();
+        UI.pushAlpha(modulesEase.value);
         UI.translate(0f, 10f * (1 - modulesEase.value));
         for (StellaModule module : modules) {
             if (!module.isVisible()) continue;
@@ -129,7 +143,9 @@ public class StellaPanel extends GuiElement {
                 modY++;
             }
         }
-        UI.restore();
+        UI.translate(0f, -10f * (1 - modulesEase.value));
+        UI.popAlpha();
+//        UI.restore();
     }
 
     @Subscribe

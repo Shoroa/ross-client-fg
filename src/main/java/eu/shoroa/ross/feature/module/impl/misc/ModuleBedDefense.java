@@ -7,8 +7,9 @@ import eu.shoroa.ross.event.api.Subscribe;
 import eu.shoroa.ross.feature.gui.clickgui.stella.StellaTheme;
 import eu.shoroa.ross.feature.module.Category;
 import eu.shoroa.ross.feature.module.Module;
-import eu.shoroa.ross.feature.module.impl.hud.StellaHud;
+import eu.shoroa.ross.feature.module.hud.HUDStyle;
 import eu.shoroa.ross.feature.setting.BooleanSetting;
+import eu.shoroa.ross.feature.setting.ModeSetting;
 import eu.shoroa.ross.feature.setting.NumberSetting;
 import eu.shoroa.ross.feature.setting.SettingCategory;
 import eu.shoroa.ross.render.opengl.Renderer2D;
@@ -22,7 +23,6 @@ import io.github.humbleui.skija.Path;
 import io.github.humbleui.types.Point;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockBed;
-import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
@@ -36,12 +36,7 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 import org.jetbrains.annotations.ApiStatus;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 import static eu.shoroa.ross.Client.mc;
 
@@ -60,6 +55,9 @@ public class ModuleBedDefense extends Module {
 
     private static final int SCAN_INTERVAL_TICKS = 10;
     private static final int MAX_BEDS = 16;
+
+    private final SettingCategory categoyStyle = addCategory("Style", ".", "hud_style");
+    private final ModeSetting<HUDStyle> hudStyle = register(new ModeSetting<>("Style", "style", HUDStyle.SLOP), categoyStyle);
 
     private final SettingCategory settings = addCategory("Settings", ".", "settings");
     private final NumberSetting maxDistance = register(new NumberSetting("Max distance", "max_distance", 48, 16, 96, 1), settings);
@@ -281,7 +279,7 @@ public class ModuleBedDefense extends Module {
         if (event.is(Hud.Layer.NAME_SKIA_BOTTOM)) {
             try (Paint p = new Paint()) {
                 for (BedInfo bed : beds) {
-                    if (onScreen(bed)) drawCard(bed, p);
+                    if (onScreen(bed)) drawCard(bed);
                 }
             }
         } else if (event.is(Hud.Layer.NAME_VANILLA_BOTTOM)) {
@@ -317,7 +315,7 @@ public class ModuleBedDefense extends Module {
         return (float) bed.screen.yCoord - CHEVRON - (PAD * 2f + CELL);
     }
 
-    private void drawCard(BedInfo bed, Paint p) {
+    private void drawCard(BedInfo bed) {
         StellaTheme t = StellaTheme.get();
         float w = cardWidth(bed);
         float h = PAD * 2f + CELL;
@@ -326,48 +324,52 @@ public class ModuleBedDefense extends Module {
         float px = (float) bed.screen.xCoord;
 
         // Tail chevron pointing down at the bed center.
-        try (Path tail = Path.makePolygon(new Point[]{
-                new Point(px, y + h + CHEVRON - 2f),
-                new Point(px - 6f, y + h - 2f),
-                new Point(px + 6f, y + h - 2f)
-        }, true)) {
-            p.setColor(t.accent);
-            UI.drawPath(tail, p);
+        try (Paint p = new Paint()) {
+            try (Path tail = Path.makePolygon(new Point[]{
+                    new Point(px, y + h + CHEVRON - 2f),
+                    new Point(px - 6f, y + h - 2f),
+                    new Point(px + 6f, y + h - 2f)
+            }, true)) {
+                p.setColor(t.accent);
+                UI.drawPath(tail, p);
+            }
         }
 
-        StellaHud.card(x, y, w, h, RADIUS, p);
+        hudStyle.getCurrent().getHUDProvider().background(x, y, w, h);
 
-        // Item cells.
-        for (int i = 0; i < cellCount(bed); i++) {
-            float cellX = x + PAD + i * (CELL + GAP);
-            p.setColor(t.surfaceDim);
-            UI.drawRRect(cellX, y + PAD, CELL, CELL, RADIUS * 0.6f, p);
-            p.setStroke(true);
-            p.setStrokeWidth(1.5f);
-            p.setColor(t.border);
-            UI.drawRRect(cellX, y + PAD, CELL, CELL, RADIUS * 0.6f, p);
-            p.setStroke(false);
+        try (Paint p = new Paint()) {
+            // Item cells.
+            for (int i = 0; i < cellCount(bed); i++) {
+                float cellX = x + PAD + i * (CELL + GAP);
+                p.setColor(t.surfaceDim);
+                UI.drawRRect(cellX, y + PAD, CELL, CELL, RADIUS * 0.6f, p);
+                p.setStroke(true);
+                p.setStrokeWidth(1.5f);
+                p.setColor(t.border);
+                UI.drawRRect(cellX, y + PAD, CELL, CELL, RADIUS * 0.6f, p);
+                p.setStroke(false);
+            }
+
+            // No defense: bed icon instead of a block.
+            if (bed.layers.isEmpty()) {
+                p.setColor(bed.exposed ? COLOR_EASY : t.foregroundMuted);
+                UI.drawText(MaterialIcons.BED, x + PAD + CELL / 2f, y + PAD + CELL / 2f,
+                        Fonts.MaterialIcons.weight(400).fill(true), 18f, Align.CENTER, p);
+            }
+
+            if (showBreakability.get()) {
+                int color = breakabilityColor(bed);
+                String icon = color == COLOR_HARD ? MaterialIcons.CLOSE
+                        : color == COLOR_SLOW ? MaterialIcons.WARNING
+                        : MaterialIcons.CHECK;
+
+                p.setColor(color);
+                UI.drawText(icon, x + w - PAD - STATUS_W / 2f, y + h / 2f,
+                        Fonts.MaterialIcons.weight(700).fill(true), 17f, Align.CENTER, p);
+            }
+
+            drawDistance(px, y - 10f, (float) mc.thePlayer.getDistance(bed.x, bed.y, bed.z), p);
         }
-
-        // No defense: bed icon instead of a block.
-        if (bed.layers.isEmpty()) {
-            p.setColor(bed.exposed ? COLOR_EASY : t.foregroundMuted);
-            UI.drawText(MaterialIcons.BED, x + PAD + CELL / 2f, y + PAD + CELL / 2f,
-                    Fonts.MaterialIcons.weight(400).fill(true), 18f, Align.CENTER, p);
-        }
-
-        if (showBreakability.get()) {
-            int color = breakabilityColor(bed);
-            String icon = color == COLOR_HARD ? MaterialIcons.CLOSE
-                    : color == COLOR_SLOW ? MaterialIcons.WARNING
-                    : MaterialIcons.CHECK;
-
-            p.setColor(color);
-            UI.drawText(icon, x + w - PAD - STATUS_W / 2f, y + h / 2f,
-                    Fonts.MaterialIcons.weight(700).fill(true), 17f, Align.CENTER, p);
-        }
-
-        drawDistance(px, y - 10f, (float) mc.thePlayer.getDistance(bed.x, bed.y, bed.z), p);
     }
 
     private void drawDistance(float x, float y, float distance, Paint p) {

@@ -66,11 +66,6 @@ public class EntityProjection {
         }
 
         if (visible) {
-            minX = Math.max(0, minX);
-            minY = Math.max(0, minY);
-            maxX = Math.min(mc.displayWidth, maxX);
-            maxY = Math.min(mc.displayHeight, maxY);
-
             return new Rect(minX, minY, maxX - minX, maxY - minY);
         }
 

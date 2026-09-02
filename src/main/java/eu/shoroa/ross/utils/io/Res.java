@@ -64,4 +64,18 @@ public class Res {
             throw new RuntimeException("Failed to load resource: " + resource, e);
         }
     }
+
+    public static String readFile(String path) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(path))) {
+            StringBuilder content = new StringBuilder();
+
+            String line;
+            while ((line = reader.readLine()) != null) {
+                content.append(line).append('\n');
+            }
+            return content.toString();
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to read file: " + path, e);
+        }
+    }
 }

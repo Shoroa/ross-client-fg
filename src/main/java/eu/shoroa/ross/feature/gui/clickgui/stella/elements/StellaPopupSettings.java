@@ -1,5 +1,6 @@
 package eu.shoroa.ross.feature.gui.clickgui.stella.elements;
 
+import eu.shoroa.ross.Client;
 import eu.shoroa.ross.event.EventInput;
 import eu.shoroa.ross.feature.gui.clickgui.stella.StellaTheme;
 import eu.shoroa.ross.feature.gui.clickgui.stella.elements.settings.*;
@@ -11,8 +12,11 @@ import eu.shoroa.ross.render.ui.Align;
 import eu.shoroa.ross.render.ui.Fonts;
 import eu.shoroa.ross.render.ui.UI;
 import eu.shoroa.ross.type.DampFloat;
+import io.github.humbleui.skija.BlendMode;
+import io.github.humbleui.skija.Canvas;
 import io.github.humbleui.skija.Paint;
 import io.github.humbleui.skija.PathBuilder;
+import io.github.humbleui.types.Rect;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -108,52 +112,54 @@ public class StellaPopupSettings extends StellaPopup {
 
     @Override
     void content(float mouseX, float mouseY, float partialTicks) {
+        Canvas canvas = Client.INSTANCE.getSkia().getCanvas();
         maxScroll = Math.max(0f, contentHeight() - viewH());
         scrollTarget = Mth.clamp(scrollTarget, 0f, maxScroll);
         Mth.smoothDamp(scrollEase, scrollTarget, 1f / 15f, (float) Animate.getDelta());
 
         try (Paint p = new Paint()) {
+//            int outerLayer = canvas.saveLayer(null, null);
             UI.save();
             UI.clipRect(viewX(), viewY(), viewW(), viewH());
-
             float y = viewY() - scrollEase.value;
             for (Map.Entry<SettingCategory, List<StellaSetting<?>>> entry : categories.entrySet()) {
                 if (!hasVisibleSettings(entry.getValue())) continue;
-
                 y += HEADER_GAP_TOP;
                 drawCategoryHeader(entry.getKey(), viewX(), y, p);
                 y += HEADER_H + HEADER_GAP_BOTTOM;
-
                 boolean first = true;
                 for (StellaSetting<?> element : entry.getValue()) {
                     if (!element.getSetting().isVisible()) continue;
-
                     if (!first) {
                         p.setColor(StellaTheme.get().dividerSoft);
                         UI.drawRect(viewX() + 4f, y, viewW() - SCROLLBAR_W - 14f, 1.5f, p);
                     }
                     first = false;
-
                     element.setX(viewX());
                     element.setY(y);
                     element.render(mouseX, mouseY, partialTicks);
                     y += element.getHeight();
                 }
             }
-
             UI.restore();
+
+//            try (Paint layerPaint = new Paint()) {
+//                layerPaint.setBlendMode(BlendMode.DST_IN);
+//                canvas.saveLayer(null, layerPaint);
+//                canvas.drawRect(Rect.makeXYWH(viewX(), viewY(), viewW(), viewH()), new Paint());
+//                canvas.restore();
+//            }
+//            canvas.restoreToCount(outerLayer);
 
             if (maxScroll > 0f) {
                 float barX = getX() + getWidth() - PAD / 2f - SCROLLBAR_W;
                 float thumbH = Math.max(30f, viewH() * (viewH() / contentHeight()));
                 float thumbY = viewY() + (scrollEase.value / maxScroll) * (viewH() - thumbH);
-
                 p.setColor(StellaTheme.get().shadowSoft);
                 UI.drawRRect(barX, viewY(), SCROLLBAR_W, viewH(), SCROLLBAR_W / 2f, p);
                 p.setColor(StellaTheme.get().accent);
                 UI.drawRRect(barX, thumbY, SCROLLBAR_W, thumbH, SCROLLBAR_W / 2f, p);
             }
-
             if (categories.isEmpty() || elements.isEmpty()) {
                 p.setColor(StellaTheme.get().foregroundMuted);
                 UI.drawText("No settings", getX() + getWidth() / 2f, viewY() + viewH() / 2f, Fonts.GoogleFlex.weight(500), 22f, Align.CENTER, p);

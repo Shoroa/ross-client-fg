@@ -2,9 +2,12 @@ package eu.shoroa.ross.feature.module.impl.hud;
 
 import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.feature.gui.clickgui.stella.StellaTheme;
-import eu.shoroa.ross.feature.module.HUDAnchor;
-import eu.shoroa.ross.feature.module.HUDElement;
-import eu.shoroa.ross.feature.module.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDAnchor;
+import eu.shoroa.ross.feature.module.hud.HUDElement;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDStyle;
+import eu.shoroa.ross.feature.setting.ModeSetting;
+import eu.shoroa.ross.feature.setting.SettingCategory;
 import eu.shoroa.ross.render.skia.font.MaterialIcons;
 import eu.shoroa.ross.render.ui.Align;
 import eu.shoroa.ross.render.ui.Fonts;
@@ -32,6 +35,9 @@ public class ModulePotionEffects extends HUDModule {
 
     private final Map<Integer, Integer> maxDurations = new HashMap<>();
 
+    private final SettingCategory categoyStyle = addCategory("Style", ".", "hud_style");
+    private final ModeSetting<HUDStyle> hudStyle = register(new ModeSetting<>("Style", "style", HUDStyle.SLOP), categoyStyle);
+
     public ModulePotionEffects() {
         super("Potion Effects", "Shows your active potion effects", MaterialIcons.SCIENCE);
         addElement(new Element());
@@ -54,8 +60,9 @@ public class ModulePotionEffects extends HUDModule {
             float y = getBounds().y;
             StellaTheme t = StellaTheme.get();
 
+            hudStyle.getCurrent().getHUDProvider().background(this);
+
             try (Paint p = new Paint()) {
-                StellaHud.card(x, y, WIDTH, getSize().height, p);
 
                 float rowY = y + PAD;
                 for (Row row : rows) {

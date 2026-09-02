@@ -2,9 +2,10 @@ package eu.shoroa.ross.feature.module.impl.hud;
 
 import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.feature.gui.clickgui.stella.StellaTheme;
-import eu.shoroa.ross.feature.module.HUDAnchor;
-import eu.shoroa.ross.feature.module.HUDElement;
-import eu.shoroa.ross.feature.module.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDAnchor;
+import eu.shoroa.ross.feature.module.hud.HUDElement;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDStyle;
 import eu.shoroa.ross.feature.setting.BooleanSetting;
 import eu.shoroa.ross.feature.setting.ModeEnum;
 import eu.shoroa.ross.feature.setting.ModeSetting;
@@ -34,6 +35,9 @@ public class ModuleArmorHUD extends HUDModule {
             return this == HORIZONTAL ? "Horizontal" : "Vertical";
         }
     }
+
+    private final SettingCategory categoyStyle = addCategory("Style", ".", "hud_style");
+    private final ModeSetting<HUDStyle> hudStyle = register(new ModeSetting<>("Style", "style", HUDStyle.SLOP), categoyStyle);
 
     private final SettingCategory settings = addCategory("Settings", ".", "settings");
     private final ModeSetting<Mode> mode = register(new ModeSetting<>("Layout", "layout", Mode.HORIZONTAL), settings);
@@ -68,17 +72,17 @@ public class ModuleArmorHUD extends HUDModule {
             int slots = slotCount();
 
             try (Paint p = new Paint()) {
-                StellaHud.card(x, y, getSize().width, getSize().height, p);
+                hudStyle.getCurrent().getHUDProvider().background(this);
 
                 for (int i = 0; i < slots; i++) {
                     float cellX = x + cellOffsetX(i);
                     float cellY = y + cellOffsetY(i);
                     p.setColor(t.surfaceDim);
-                    UI.drawRRect(cellX, cellY, CELL, CELL, StellaHud.RADIUS * 0.7f, p);
+                    UI.drawRRect(cellX, cellY, CELL, CELL, 10f * 0.7f, p);
                     p.setStroke(true);
                     p.setStrokeWidth(1.5f);
                     p.setColor(t.border);
-                    UI.drawRRect(cellX, cellY, CELL, CELL, StellaHud.RADIUS * 0.7f, p);
+                    UI.drawRRect(cellX, cellY, CELL, CELL, 10f * 0.7f, p);
                     p.setStroke(false);
                 }
             }
@@ -108,7 +112,6 @@ public class ModuleArmorHUD extends HUDModule {
         private ItemStack[] collectStacks() {
             int slots = slotCount();
             ItemStack[] stacks = new ItemStack[slots];
-            // Helmet first, boots last.
             for (int i = 0; i < 4; i++) {
                 stacks[i] = mc.thePlayer.inventory.armorInventory[3 - i];
             }

@@ -142,8 +142,8 @@ public class StellaColorSetting extends StellaSetting<Color> {
                     Fonts.GoogleFlex.weight(600), 13f, Align.CENTER_RIGHT, p);
 
             // ===== SV Square =====
-            UI.save();
-            UI.clipRRect(svX(), svY(), svSize(), svSize(), 6f);
+//            UI.save();
+//            UI.clipRRect(svX(), svY(), svSize(), svSize(), 6f);
             p.setColor(pureHue);
             UI.drawRRect(svX(), svY(), svSize(), svSize(), 6f, p);
 
@@ -159,7 +159,7 @@ public class StellaColorSetting extends StellaSetting<Color> {
                     new int[]{0x00000000, 0xFF000000}));
             UI.drawRRect(svX(), svY(), svSize(), svSize(), 6f, p);
             p.setShader(null);
-            UI.restore();
+//            UI.restore();
 
             // Border
             p.setStroke(true);
@@ -190,8 +190,8 @@ public class StellaColorSetting extends StellaSetting<Color> {
             drawKnob(p, hueX() + HUE_W / 2f, hy);
 
             // ===== Alpha Slider =====
-            UI.save();
-            UI.clipRRect(alphaX(), alphaY(), alphaW(), TRACK_H, TRACK_H / 2f);
+//            UI.save();
+//            UI.clipRRect(alphaX(), alphaY(), alphaW(), TRACK_H, TRACK_H / 2f);
 //            drawCheckerboard(alphaX(), alphaY() - 1, alphaW(), TRACK_H + 2, 0);
 
             p.setColor(-1);
@@ -205,15 +205,15 @@ public class StellaColorSetting extends StellaSetting<Color> {
             p.setColor(theme().surfaceRaised);
             UI.drawRRect(alphaX(), alphaY(), alphaW(), TRACK_H, TRACK_H / 2f, p);
             p.setStroke(false);
-            UI.restore();
+//            UI.restore();
 
             // Alpha knob
             float ax = alphaX() + alphaEase.value * alphaW();
             drawKnob(p, ax, alphaY() + TRACK_H / 2f);
 
             // ===== Preview Swatch =====
-            UI.save();
-            UI.clipRRect(previewX(), previewY(), SWATCH, SWATCH, 6f);
+//            UI.save();
+//            UI.clipRRect(previewX(), previewY(), SWATCH, SWATCH, 6f);
 //            drawCheckerboard(previewX(), previewY(), SWATCH, SWATCH, 0f);
             p.setColor(color.getRGB());
             UI.drawRRect(previewX(), previewY(), SWATCH, SWATCH, 6f, p);
@@ -222,7 +222,7 @@ public class StellaColorSetting extends StellaSetting<Color> {
             p.setColor(theme().surfaceRaised);
             UI.drawRRect(previewX(), previewY(), SWATCH, SWATCH, 6f, p);
             p.setStroke(false);
-            UI.restore();
+//            UI.restore();
         }
     }
 

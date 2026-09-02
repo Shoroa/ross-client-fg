@@ -1,12 +1,14 @@
 package eu.shoroa.ross.feature.module;
 
 import eu.shoroa.ross.event.EventInput;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
 import eu.shoroa.ross.feature.module.impl.combat.ModuleAutoClicked;
 import eu.shoroa.ross.feature.module.impl.combat.ModuleVelocity;
 import eu.shoroa.ross.feature.module.impl.combat.ModuleWTap;
 import eu.shoroa.ross.feature.module.impl.hud.*;
 import eu.shoroa.ross.feature.module.impl.misc.ModuleBedDefense;
 import eu.shoroa.ross.feature.module.impl.misc.ModuleFireballWarning;
+import eu.shoroa.ross.feature.module.impl.misc.ModuleHxStats;
 import eu.shoroa.ross.feature.module.impl.misc.ModuleSilence;
 import eu.shoroa.ross.feature.module.impl.player.*;
 import eu.shoroa.ross.feature.module.impl.render.*;
@@ -44,6 +46,7 @@ public class ModuleManager {
         modulesList.add(fakeBlock = new ModuleFakeBlock());
         modulesList.add(new ModuleTrajectories());
         modulesList.add(new ModuleBlockOverlay());
+        modulesList.add(new ModuleCrosshair());
         // player
         modulesList.add(new ModuleAutoSprint());
         modulesList.add(new ModuleBridgeAssist());
@@ -68,15 +71,14 @@ public class ModuleManager {
         modulesList.add(new ModuleFireballWarning());
         modulesList.add(new ModuleBedDefense());
         modulesList.add(new ModuleSilence());
+        modulesList.add(new ModuleHxStats());
 
         sortedModulesList.addAll(modulesList);
-        Collections.sort(sortedModulesList, Comparator.comparing(m -> m.name));
+        sortedModulesList.sort(Comparator.comparing(m -> m.name));
 
         for (Category category : Category.values()) {
-            List<Module> categoryList = modulesList.stream()
-                    .filter(module -> module.category == category)
-                    .collect(Collectors.toList());
-            categoryModules.put(category, categoryList.toArray(new Module[0]));
+            categoryModules.put(category, modulesList.stream()
+                    .filter(module -> module.category == category).toArray(Module[]::new));
         }
     }
 

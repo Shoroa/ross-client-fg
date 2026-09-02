@@ -5,34 +5,31 @@ import eu.shoroa.nori.parse.Node;
 import eu.shoroa.ross.event.EventTick;
 import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.event.api.Subscribe;
-import eu.shoroa.ross.feature.module.HUDAnchor;
-import eu.shoroa.ross.feature.module.HUDElement;
-import eu.shoroa.ross.feature.module.HUDModule;
+import eu.shoroa.ross.feature.module.hud.HUDAnchor;
+import eu.shoroa.ross.feature.module.hud.HUDElement;
+import eu.shoroa.ross.feature.module.hud.HUDModule;
+import eu.shoroa.ross.feature.setting.BooleanSetting;
+import eu.shoroa.ross.feature.setting.SettingCategory;
 import eu.shoroa.ross.render.skia.font.MaterialIcons;
-import eu.shoroa.ross.render.skia.image.FileImage;
-import eu.shoroa.ross.render.skia.image.ImageSource;
-import eu.shoroa.ross.render.skia.image.remote.RemoteImage;
+import eu.shoroa.ross.render.skia.image.Image;
+import eu.shoroa.ross.render.skia.image.GelbooruResolver;
 import eu.shoroa.ross.render.ui.Align;
 import eu.shoroa.ross.render.ui.Fonts;
 import eu.shoroa.ross.render.ui.UI;
 import eu.shoroa.ross.type.Size;
+import eu.shoroa.ross.type.Tuple;
+import eu.shoroa.ross.utils.io.Res;
 import eu.shoroa.ross.utils.player.ChatUtil;
 import io.github.humbleui.skija.Paint;
 import org.jetbrains.annotations.ApiStatus;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
-import java.nio.file.FileSystems;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardWatchEventKinds;
-import java.nio.file.WatchEvent;
-import java.nio.file.WatchKey;
-import java.nio.file.WatchService;
+import java.nio.file.*;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static eu.shoroa.ross.Client.mc;
 
@@ -41,7 +38,10 @@ public class ModuleHUDSplash extends HUDModule {
     private final File imagesFolder;
     private final WatchService watchService;
 
-    private final List<ImageItem> imageItems = new ArrayList<>();
+    private final Map<String, Image> remoteImageCache = new HashMap<>();
+
+    private final Map<String, Tuple<BooleanSetting, HUDElement>> elementMap = new HashMap<>();
+    private final SettingCategory setCat = addCategory("Elements", "HUD Elements toggles", "elements");
 
     {
         try {
@@ -69,6 +69,20 @@ public class ModuleHUDSplash extends HUDModule {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+
+        populateElements();
+
+        getElements().forEach(element -> {
+            String settingId = settingId(element);
+
+            BooleanSetting setting = new BooleanSetting("Enabled: " + settingId, settingId, false);
+
+            setting.onChange(element::setEnabled);
+            element.setEnabled(setting.get());
+
+            register(setting, setCat);
+            elementMap.put(settingId, new Tuple<>(setting, element));
+        });
     }
 
     private void populateElements() {
@@ -83,79 +97,77 @@ public class ModuleHUDSplash extends HUDModule {
                 continue;
             }
 
-            try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-                StringBuilder content = new StringBuilder();
+            String content = Res.readFile(file.getAbsolutePath());
+            Node<?> root = nori.parse(content);
 
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    content.append(line).append('\n');
-                }
+            if (root.get("behaviour") == null || root.get("source") == null) {
+                ChatUtil.error("Invalid image config: " + file.getName());
+                continue;
+            }
 
-                Node<?> root = nori.parse(content.toString());
+            BehaviourType behaviour = (BehaviourType) root.get("behaviour").getRef(BehaviourType.STATIC);
 
-                if (root.get("behaviour") == null || root.get("source") == null) {
-                    ChatUtil.error("Invalid image config: " + file.getName());
+            Node.Array sources = (Node.Array) root.get("source");
+            List<SourceItem> srcs = new ArrayList<>();
+
+            for (Node<?> src : sources.value.nodes) {
+                if (src.get("file") == null || src.get("width") == null || src.get("height") == null) {
+
+                    ChatUtil.error("Invalid source in image config: " + file.getName());
                     continue;
                 }
 
-                BehaviourType behaviour = (BehaviourType) root.get("behaviour").getRef(BehaviourType.STATIC);
+                String sourceFile = src.get("file").getString().toString();
+                float width = src.get("width").getFloat();
+                float height = src.get("height").getFloat();
 
-                Node.Array sources = (Node.Array) root.get("source");
+                boolean remote = isRemote(sourceFile);
 
-                List<SourceItem> srcs = new ArrayList<>();
+                Image image = createSource(sourceFile);
 
-                for (Node<?> src : sources.value.nodes) {
-                    if (src.get("file") == null || src.get("width") == null || src.get("height") == null) {
-                        ChatUtil.error("Invalid source in image config: " + file.getName());
-                        continue;
-                    }
+                srcs.add(new SourceItem(image, width, height, remote));
+            }
 
-                    String sourceFile = src.get("file").getString().toString();
+            if (srcs.isEmpty()) {
+                ChatUtil.error("No valid image sources in: " + file.getName());
+                continue;
+            }
 
-                    float width = src.get("width").getFloat();
+            ImageItem item = new ImageItem(behaviour, srcs, file.getName());
 
-                    float height = src.get("height").getFloat();
+            if (sources.getDefault() != null) {
+                Node<?> def = sources.getDefault();
 
-                    ImageSource image = createSource(sourceFile);
+                int indexOfDefault = sources.value.nodes.indexOf(def);
 
-                    image.init();
-
-                    srcs.add(new SourceItem(image, width, height));
+                if (indexOfDefault >= 0 && indexOfDefault < srcs.size()) {
+                    item.currentIndex = indexOfDefault;
                 }
+            }
 
-                if (srcs.isEmpty()) {
-                    ChatUtil.error("No valid image sources in: " + file.getName());
-                    continue;
-                }
+            addElement(new Element(item));
 
-                ImageItem item = new ImageItem(behaviour, srcs, file.getName());
-
-                if (sources.getDefault() != null) {
-                    Node<?> def = sources.getDefault();
-
-                    int indexOfDefault = sources.value.nodes.indexOf(def);
-
-                    if (indexOfDefault >= 0 && indexOfDefault < srcs.size()) {
-                        item.currentIndex = indexOfDefault;
-                    }
-                }
-
-                imageItems.add(item);
-                addElement(new Element(item));
-
-                if (mc.thePlayer != null && mc.theWorld != null) {
-                    ChatUtil.info("Loaded image: " + file.getName());
-                }
-
-            } catch (IOException | RuntimeException e) {
-                ChatUtil.error("Failed to load image config: " + file.getName() + ": " + e.getMessage());
+            if (mc.thePlayer != null && mc.theWorld != null) {
+                ChatUtil.info("Loaded image: " + file.getName());
             }
         }
     }
 
-    private ImageSource createSource(String sourceFile) {
-        if (sourceFile.startsWith("http://") || sourceFile.startsWith("https://")) {
-            return new RemoteImage(sourceFile);
+    private Image createSource(String sourceFile) {
+        if (isRemote(sourceFile)) {
+            Image cached = remoteImageCache.get(sourceFile);
+
+            if (cached != null) {
+                return cached;
+            }
+
+            Image image = Image.url(sourceFile, new GelbooruResolver());
+
+            image.init();
+
+            remoteImageCache.put(sourceFile, image);
+
+            return image;
         }
 
         Path imagePath = Paths.get(sourceFile);
@@ -164,28 +176,19 @@ public class ModuleHUDSplash extends HUDModule {
             imagePath = imagesFolder.toPath().resolve(imagePath);
         }
 
-        return new FileImage(imagePath.toString());
+        Image image = Image.file(imagePath.toString());
+        image.init();
+
+        return image;
     }
 
-    @Override
-    public void onEnable() {
-        super.onEnable();
-
-        clearElements();
-        imageItems.clear();
-
-        populateElements();
+    private static boolean isRemote(String source) {
+        return source.startsWith("http://") || source.startsWith("https://");
     }
 
     @Subscribe
     @ApiStatus.Internal
     public void onTick(EventTick ev) {
-        for (ImageItem item : imageItems) {
-            for (SourceItem source : item.source) {
-                source.image.tick();
-            }
-        }
-
         WatchKey key = watchService.poll();
 
         if (key == null) {
@@ -198,6 +201,7 @@ public class ModuleHUDSplash extends HUDModule {
             WatchEvent.Kind<?> kind = event.kind();
 
             if (kind == StandardWatchEventKinds.ENTRY_CREATE || kind == StandardWatchEventKinds.ENTRY_DELETE || kind == StandardWatchEventKinds.ENTRY_MODIFY) {
+
                 dirty = true;
             }
         }
@@ -207,11 +211,42 @@ public class ModuleHUDSplash extends HUDModule {
         }
 
         if (dirty) {
-            clearElements();
-            imageItems.clear();
+            Map<String, Tuple<BooleanSetting, HUDElement>> oldElementMap = new HashMap<>(elementMap);
 
+            elementMap.clear();
+
+            clearElements();
             populateElements();
+
+            for (HUDElement element : getElements()) {
+                String settingId = settingId(element);
+
+                Tuple<BooleanSetting, HUDElement> tuple = oldElementMap.get(settingId);
+
+                BooleanSetting setting;
+
+                if (tuple == null) {
+                    setting = new BooleanSetting("Enabled: " + settingId, settingId, false);
+
+                    register(setting, setCat);
+                } else {
+                    element.setPlacement(tuple.second.getAnchor(), tuple.second.getOffsetX(), tuple.second.getOffsetY());
+
+                    setting = tuple.first;
+                }
+
+                setting.onChange(element::setEnabled);
+                element.setEnabled(setting.get());
+
+                elementMap.put(settingId, new Tuple<>(setting, element));
+            }
         }
+    }
+
+    private static String settingId(HUDElement element) {
+        String id = element.getId();
+
+        return id.endsWith(".nori") ? id.substring(0, id.length() - "nori".length()) : id;
     }
 
     private enum BehaviourType {
@@ -219,14 +254,16 @@ public class ModuleHUDSplash extends HUDModule {
     }
 
     private static class SourceItem {
-        private final ImageSource image;
+        private final Image image;
         private final float widthRatio;
         private final float heightRatio;
+        private final boolean remote;
 
-        private SourceItem(ImageSource image, float widthRatio, float heightRatio) {
+        private SourceItem(Image image, float widthRatio, float heightRatio, boolean remote) {
             this.image = image;
             this.widthRatio = widthRatio;
             this.heightRatio = heightRatio;
+            this.remote = remote;
         }
     }
 
@@ -244,15 +281,15 @@ public class ModuleHUDSplash extends HUDModule {
         }
     }
 
-    private static class Element extends HUDElement {
+    private class Element extends HUDElement {
         private final ImageItem imageItem;
-        private final ImageSource currentSource;
+        private final Image currentSource;
 
         private float currentWidth;
         private float currentHeight;
 
         protected Element(ImageItem imageItem) {
-            super("hud_" + imageItem.name);
+            super("hud_" + imageItem.name.replaceAll("\\.", "_"));
 
             this.imageItem = imageItem;
 
@@ -261,6 +298,7 @@ public class ModuleHUDSplash extends HUDModule {
             currentSource = source.image;
 
             currentWidth = currentSource.getWidth() * source.widthRatio;
+
             currentHeight = currentSource.getHeight() * source.heightRatio;
 
             setPlacement(HUDAnchor.LEFT_TOP, 10, 10);
@@ -268,22 +306,23 @@ public class ModuleHUDSplash extends HUDModule {
 
         @Override
         public void render(Hud.Layer layer) {
+            if (currentSource == null) {
+                return;
+            }
+
             if (!layer.is(Hud.Layer.NAME_SKIA_BOTTOM)) {
                 return;
             }
 
-            if (currentSource instanceof RemoteImage) {
-                renderRemote((RemoteImage) currentSource);
-                return;
-            }
+            currentSource.tick();
 
-            UI.drawImage(currentSource, getBounds().x, getBounds().y, getBounds().width, getBounds().height, 0, 1.0f);
+            renderSource(currentSource);
         }
 
-        private void renderRemote(RemoteImage remote) {
-            switch (remote.getState()) {
+        private void renderSource(Image image) {
+            switch (image.getState()) {
                 case LOADED:
-                    UI.drawImage(remote, getBounds().x, getBounds().y, getBounds().width, getBounds().height, 0, 1.0f);
+                    UI.drawImage(image, getBounds().x, getBounds().y, getBounds().width, getBounds().height, 0, 1.0f);
                     break;
 
                 case LOADING:
@@ -303,43 +342,40 @@ public class ModuleHUDSplash extends HUDModule {
         private void drawPlaceholder(int backgroundColor, int iconColor, String icon, boolean filled, int size) {
             try (Paint p = new Paint()) {
                 p.setColor(backgroundColor);
+
                 UI.drawRect(getBounds().x, getBounds().y, getBounds().width, getBounds().height, p);
 
                 p.setColor(iconColor);
+
                 float cx = getBounds().x + getBounds().width / 2f;
+
                 float cy = getBounds().y + getBounds().height / 2f;
+
                 UI.drawText(icon, cx, cy, filled ? Fonts.MaterialIcons.fill(true) : Fonts.MaterialIcons, size, Align.CENTER, p);
             }
         }
 
         @Override
         public Size getSize() {
-            if (currentSource instanceof RemoteImage) {
-                RemoteImage remote = (RemoteImage) currentSource;
+            if (currentSource.getState() == Image.State.LOADED) {
+                SourceItem source = imageItem.source.get(imageItem.currentIndex);
 
-                switch (remote.getState()) {
-                    case LOADED:
-                        SourceItem source = imageItem.source.get(imageItem.currentIndex);
+                currentWidth = currentSource.getWidth() * source.widthRatio;
 
-                        currentWidth = currentSource.getWidth() * source.widthRatio;
-                        currentHeight = currentSource.getHeight() * source.heightRatio;
+                currentHeight = currentSource.getHeight() * source.heightRatio;
 
-                        return new Size(currentWidth, currentHeight);
-
-                    case LOADING:
-                    case FAILED:
-                    case NOT_STARTED:
-                        return new Size(100, 100);
-                }
+                return new Size(currentWidth, currentHeight);
             }
 
-            return new Size(currentWidth, currentHeight);
+            return new Size(100, 100);
         }
 
         @Override
         public void onRemove() {
             for (SourceItem source : imageItem.source) {
-                source.image.close();
+                if (!source.remote) {
+                    source.image.close();
+                }
             }
         }
     }

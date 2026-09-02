@@ -4,6 +4,7 @@ import eu.shoroa.nori.Nori;
 import eu.shoroa.ross.config.Config;
 import eu.shoroa.ross.config.ConfigManager;
 import eu.shoroa.ross.event.EventInput;
+import eu.shoroa.ross.event.Hud;
 import eu.shoroa.ross.event.api.EventBus;
 import eu.shoroa.ross.event.LifeCycle;
 import eu.shoroa.ross.event.api.Subscribe;
@@ -11,8 +12,10 @@ import eu.shoroa.ross.feature.gui.clickgui.stella.StellaTheme;
 import eu.shoroa.ross.feature.module.ModuleManager;
 import eu.shoroa.ross.render.filters.Filter;
 import eu.shoroa.ross.render.skia.Skia;
+import eu.shoroa.ross.render.skia.image.Image;
 import eu.shoroa.ross.render.ui.Fonts;
 import eu.shoroa.ross.render.ui.Images;
+import eu.shoroa.ross.render.ui.UI;
 import eu.shoroa.ross.utils.proj.EntityProjection;
 import net.minecraft.client.Minecraft;
 import org.apache.logging.log4j.LogManager;
@@ -30,6 +33,9 @@ public class Client {
     private Skia skia;
     private Config config;
 
+//    public static Image ti = Image.file("/home/shoroa/Pictures/b7f886eb297083c69d05d34cd6a3ba64.gif");
+//    public static Image ti = Image.file("/mnt/disk_2/Hdj/1/nn/6c8557140d330d27b45434a0b55867b5.png");
+
     private Client() {
         EVENT_BUS.register(this);
         EVENT_BUS.register(EntityProjection.getInstance());
@@ -46,10 +52,7 @@ public class Client {
         Images.load();
         Filter.kawase().init();
         StellaTheme.init();
-
         ModuleManager.init();
-//        ConfigManager.load();
-
         ConfigManager.load();
     }
 

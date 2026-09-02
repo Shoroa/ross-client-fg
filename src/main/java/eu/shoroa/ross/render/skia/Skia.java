@@ -22,14 +22,7 @@ public class Skia {
     public void init() {
         if (context == null) context = DirectContext.makeGL();
 
-        renderTarget = BackendRenderTarget.makeGL(
-            framebuffer.framebufferTextureWidth,
-            framebuffer.framebufferTextureHeight,
-            0,
-            8,
-            framebuffer.framebufferObject,
-            GL11.GL_RGBA8
-        );
+        renderTarget = BackendRenderTarget.makeGL(framebuffer.framebufferTextureWidth, framebuffer.framebufferTextureHeight, 0, 8, framebuffer.framebufferObject, GL11.GL_RGBA8);
 
         surface = Surface.wrapBackendRenderTarget(context, renderTarget, SurfaceOrigin.BOTTOM_LEFT, ColorType.RGBA_8888, ColorSpace.getSRGB());
     }
@@ -56,24 +49,22 @@ public class Skia {
             framebuffer.framebufferClear();
         }
 
-        GlStateManager.pushAttrib();
+//        GlStateManager.pushAttrib();
         States.save();
-        context.resetGLAll();
+        context.reset(BackendState.GL_RENDER_TARGET, BackendState.GL_TEXTURE_BINDING, BackendState.GL_VIEW, BackendState.GL_BLEND, BackendState.GL_VERTEX, BackendState.GL_PROGRAM, BackendState.GL_MISC);
         GlStateManager.disableAlpha();
     }
 
     public void endFrame() {
-        context.flushAndSubmit(surface);
+        context.flushAndSubmit(surface, true);
         GlStateManager.enableAlpha();
         States.restore();
-        GlStateManager.popAttrib();
-
         if (previousFramebuffer != -1) {
             GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, previousFramebuffer);
         }
     }
 
-    public boolean isStale() {
+    public boolean isClosed() {
         return surface == null || surface.isClosed() || renderTarget == null || renderTarget.isClosed() || (getCanvas() != null && getCanvas().isClosed());
     }
 
